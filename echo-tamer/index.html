@@ -145,14 +145,14 @@ const STRONG={fire:'blaze',water:'tide',leaf:'vine',light:'nova',dark:'abyss'};
 // stage: 0 유년기 1 성장기 2 성숙기 3 전설
 const STAGE=['유년기','성장기','성숙기','전설'];
 const SP={
-  1:{n:'콩불',t:['fire'],b:[40,52,40,55],st:0,evo:{lv:6,to:2},rate:.45,
-     d:'꼬리 끝에 작은 불씨를 달고 다니는 아기 에코.',look:{b:'blob',c1:'#ff8a4c',c2:'#ffd2a8',x:['flamehead']}},
-  2:{n:'불꼬리',t:['fire'],b:[55,68,50,68],st:1,evo:{lv:13,light:3,dark:4},rate:.3,
-     d:'불붙은 꼬리로 균형을 잡는 날쌘 에코.',look:{b:'beast',c1:'#f0692e',c2:'#ffd2a8',x:['ears','flametail']}},
-  3:{n:'솔라테일',t:['fire','light'],b:[78,95,70,92],st:2,rate:.1,
-     d:'정성껏 키우면 태양빛 갈기를 얻는다.',look:{b:'beast',c1:'#ffb020',c2:'#fff2c4',x:['mane','ears','flametail','glow'],sz:1.15}},
-  4:{n:'잿불귀',t:['fire','dark'],b:[74,104,64,90],st:2,rate:.1,
-     d:'굶주림과 실수 속에서 자란 검은 불꽃.',look:{b:'beast',c1:'#3b2430',c2:'#ff5a2a',x:['horn','flametail','aura','spikes'],eye:'mean',sz:1.15}},
+  1:{n:'불씨룡',t:['fire'],b:[42,54,40,55],st:0,evo:{lv:6,to:2},rate:.45,
+     d:'청록 비늘에 꼬리 불씨를 단 아기 공룡 에코.',look:{b:'dino',c1:'#3aa89a',c2:'#f2e6c0',x:['flametail','spikes']}},
+  2:{n:'화염룡',t:['fire'],b:[58,70,52,66],st:1,evo:{lv:13,light:3,dark:4},rate:.3,
+     d:'등판의 비늘판이 달아오르면 불을 뿜는다.',look:{b:'dino',c1:'#2f8f84',c2:'#ffd08a',x:['flametail','spikes','horn'],sz:1.1}},
+  3:{n:'솔라렉스',t:['fire','light'],b:[80,96,72,88],st:2,rate:.1,
+     d:'정성껏 키우면 태양빛 날개를 얻는 공룡.',look:{b:'dino',c1:'#ffb020',c2:'#fff2c4',x:['wings','flametail','spikes','crown','glow'],sz:1.25}},
+  4:{n:'잿불렉스',t:['fire','dark'],b:[76,106,66,86],st:2,rate:.1,
+     d:'굶주림과 실수 속에서 자란 검은 공룡.',look:{b:'dino',c1:'#3b2430',c2:'#ff5a2a',x:['horn','flametail','aura','spikes'],eye:'mean',sz:1.25}},
   5:{n:'물콩',t:['water'],b:[50,45,50,48],st:0,evo:{lv:6,to:6},rate:.45,
      d:'몸이 반쯤 물로 된 말랑한 아기 에코.',look:{b:'blob',c1:'#58b8ff',c2:'#d7f0ff',x:['drop']}},
   6:{n:'파도지느',t:['water'],b:[66,60,64,60],st:1,evo:{lv:13,light:7,dark:8},rate:.3,
@@ -274,16 +274,40 @@ function shade(hex,amt){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255
 function flame(c,x,y,s,t){const f=Math.sin(t/90)*3;
   tri(c,[x-9*s,y,x+9*s,y,x+2*s+f,y-26*s],'#ff5a1f');tri(c,[x-5*s,y,x+5*s,y,x+1*s+f*.6,y-16*s],'#ffd23a')}
 /* draws in 100-unit space; origin = feet center; faces right when dir=1 */
+/* Pixel-art pass: render the vector rig small, threshold alpha, add a 1px ink outline, upscale with no smoothing. */
+const PXA=document.createElement('canvas'),PXB=document.createElement('canvas'),PR=26,PW=76,PH=76;
 function drawCreature(c,id,cx,cy,size,dir,t,o={}){
+  const L=SP[id].look,sc=(L.sz||1)*size/100,k=size/PR;
+  const fly=['bird','fish','bat'].includes(L.b);
+  c.save();if(o.alpha!=null)c.globalAlpha=Math.max(0,o.alpha);
+  ell(c,cx,cy,34*sc,7*sc,'rgba(0,0,0,.28)');
+  const X=L.x||[],gy=cy-45*sc-(fly?12*sc:0);
+  for(const [f,col] of [['glow','255,240,150'],['aura','150,60,255']])if(X.includes(f)){
+    const g=c.createRadialGradient(cx,gy,4,cx,gy,72*sc);g.addColorStop(0,`rgba(${col},.5)`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(cx-80*sc,gy-80*sc,160*sc,160*sc)}
+  PXA.width=PW;PXA.height=PH;const a=PXA.getContext('2d');
+  drawVec(a,id,PW/2,PH-8,PR,dir,Math.floor(t/110)*110,{bare:true,flash:o.flash});
+  const im=a.getImageData(0,0,PW,PH),d=im.data;
+  for(let i=3;i<d.length;i+=4)d[i]=d[i]>110?255:0;
+  a.putImageData(im,0,0);
+  PXB.width=PW;PXB.height=PH;const b=PXB.getContext('2d');
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])b.drawImage(PXA,dx,dy);
+  b.globalCompositeOperation='source-in';b.fillStyle='#17131f';b.fillRect(0,0,PW,PH);
+  b.globalCompositeOperation='source-over';b.drawImage(PXA,0,0);
+  c.imageSmoothingEnabled=false;
+  c.drawImage(PXB,Math.round(cx-PW/2*k),Math.round(cy-(PH-8)*k),Math.round(PW*k),Math.round(PH*k));
+  c.restore();
+}
+function drawVec(c,id,cx,cy,size,dir,t,o={}){
   const s=SP[id],L=s.look,k=(L.sz||1)*size/100,ox=0;
   const c1=L.c1,c2=L.c2,dk=shade(c1,-40);
   c.save();c.translate(cx,cy);c.scale(dir*k,k);
   if(o.alpha!=null)c.globalAlpha=o.alpha;
   const fly=['bird','fish','bat'].includes(L.b);
   const bob=Math.sin(t/(fly?220:340))*(fly?5:2.5);
-  ell(c,0,0,34,7,'rgba(0,0,0,.28)');
+  if(!o.bare)ell(c,0,0,34,7,'rgba(0,0,0,.28)');
   c.translate(0,bob-(fly?12:0));
   const X=new Set(L.x||[]);
+  if(o.bare){X.delete('glow');X.delete('aura')}
   if(X.has('glow')){const g=c.createRadialGradient(0,-45,5,0,-45,70);g.addColorStop(0,'rgba(255,240,150,.55)');g.addColorStop(1,'rgba(255,240,150,0)');c.fillStyle=g;c.fillRect(-80,-120,160,130)}
   if(X.has('aura')){const g=c.createRadialGradient(0,-45,5,0,-45,72);g.addColorStop(0,'rgba(150,60,255,.45)');g.addColorStop(1,'rgba(150,60,255,0)');c.fillStyle=g;c.fillRect(-80,-120,160,130)}
   let H={x:12,y:-48,r:24}; // head
@@ -309,6 +333,17 @@ function drawCreature(c,id,cx,cy,size,dir,t,o={}){
       else H={x:32,y:-lh-42,r:drg?22:20};
       ell(c,H.x,H.y,H.r,H.r*.92,c1);ell(c,H.x+H.r*.55,H.y+H.r*.35,H.r*.5,H.r*.35,c2);
       if(X.has('mane')){for(let i=0;i<7;i++){const a=-2.6+i*.45;ell(c,H.x+Math.cos(a)*H.r*1.05,H.y+Math.sin(a)*H.r*1.05,9,6,'#ff8a1a',a)}ell(c,H.x,H.y,H.r*.9,H.r*.85,c1);ell(c,H.x+H.r*.55,H.y+H.r*.35,H.r*.5,H.r*.35,c2)}
+      break;}
+    case 'dino': {
+      c.beginPath();c.moveTo(-14,-26);c.quadraticCurveTo(-44,-22,-58,-6);c.lineWidth=14;c.strokeStyle=c1;c.lineCap='round';c.stroke();
+      c.fillStyle=dk;c.beginPath();c.roundRect(-16,-20,12,20,4);c.roundRect(6,-20,12,20,4);c.fill();
+      ell(c,-12,-1,10,4,dk);ell(c,12,-1,10,4,dk);
+      ell(c,-2,-38,24,26,c1);ell(c,3,-33,15,19,c2);
+      if(X.has('spikes'))for(let i=0;i<4;i++){const a=-2.3+i*.32;const sx=-2+Math.cos(a)*24,sy=-48+Math.sin(a)*24;tri(c,[sx-6,sy+4,sx-4,sy-10,sx+4,sy+2],shade(c2,-25))}
+      ell(c,16,-42,8,4,dk,.6);
+      H={x:12,y:-72,r:20};
+      ell(c,H.x,H.y,H.r,H.r*.92,c1);ell(c,H.x+18,H.y+6,15,10,c1);ell(c,H.x+20,H.y+10,11,5,c2);
+      c.fillStyle='#fff';for(let i=0;i<3;i++)tri(c,[H.x+12+i*7,H.y+12,H.x+15+i*7,H.y+17,H.x+18+i*7,H.y+12],'#fff');
       break;}
     case 'bird': case 'bat': {
       const bat=L.b==='bat',fl=Math.sin(t/(bat?110:140));
